@@ -35,15 +35,10 @@ jobs:
       - name: Show what failed
         if: failure()
         run: |
-          sudo -u postgres psql -qc "ALTER SYSTEM SET log_statement='all'" -c "SELECT pg_reload_conf()" > /dev/null
-          ./run.sh init > /dev/null || true
-          LOG=$(ls -t /var/log/postgresql/*.log | head -1); A=$(sudo wc -l < "$LOG")
-          ./run.sh month 2027-01 2027-01-31 > /dev/null || true
-          { ls -d spool/*/ | tail -1; cat $(ls -d spool/*/ | tail -1)*{BILL,REPORT}*; ./run.sh bills; } > spool.log 2>&1
-          sudo tail -n +$((A+1)) "$LOG" | cut -c1-230 > pg.log
-          grep -n -B3 -A12 "COMMIT" gen/EBBILL.cbl | tail -45 > gen.log
           python3 - <<'PY'
-          for name in ('ci.log', 'spool.log', 'pg.log', 'gen.log'):
-              text = open(name, errors='replace').read()[-6000 if name == 'pg.log' else -3500:]
-              print(f'::error title={name}::' + text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
+          import glob
+          spool = ''.join(f'== {f}\n' + open(f).read() for f in sorted(glob.glob('spool/*/*'))[-12:])
+          log = open('ci.log', errors='replace').read()
+          for name, text in (('Log', log), ('Newest job output', spool)):
+              print(f'::error title={name}::' + text[-3500:].replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
           PY
