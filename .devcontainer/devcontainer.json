@@ -1,0 +1,6 @@
+{
+  "name": "Electricity bill system",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "postCreateCommand": "bash setup.sh && bash build.sh",
+  "postStartCommand": "sudo service postgresql start"
+}

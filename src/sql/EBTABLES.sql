@@ -1,0 +1,41 @@
+-- Tables for the electricity bill system.
+-- On a real mainframe each table also needs a unique index for its key.
+CREATE TABLE TARIFF (
+  CUST_TYPE      CHAR(1)       NOT NULL,
+  SLAB_NO        SMALLINT      NOT NULL,
+  UNITS_UPTO     INTEGER       NOT NULL,
+  RATE           DECIMAL(7,2)  NOT NULL,
+  FIXED_CHARGE   DECIMAL(9,2)  NOT NULL,
+  PRIMARY KEY (CUST_TYPE, SLAB_NO),
+  CHECK (CUST_TYPE IN ('D', 'C'))
+);
+
+CREATE TABLE BILL (
+  CUST_NO        CHAR(6)       NOT NULL,
+  BILL_MONTH     CHAR(7)       NOT NULL,
+  PREV_READING   INTEGER       NOT NULL,
+  CURR_READING   INTEGER       NOT NULL,
+  UNITS          INTEGER       NOT NULL,
+  ENERGY_CHARGE  DECIMAL(11,2) NOT NULL,
+  FIXED_CHARGE   DECIMAL(9,2)  NOT NULL,
+  LATE_FEE       DECIMAL(9,2)  NOT NULL,
+  AMOUNT         DECIMAL(11,2) NOT NULL,
+  BILL_DATE      DATE          NOT NULL,
+  DUE_DATE       DATE          NOT NULL,
+  BILL_STATUS    CHAR(1)       NOT NULL,
+  HIGH_FLAG      CHAR(1)       NOT NULL,
+  PRIMARY KEY (CUST_NO, BILL_MONTH),
+  CHECK (UNITS >= 0),
+  CHECK (BILL_STATUS IN ('U', 'P')),
+  CHECK (HIGH_FLAG IN ('H', ' '))
+);
+
+CREATE TABLE PAYMENT (
+  CUST_NO        CHAR(6)       NOT NULL,
+  BILL_MONTH     CHAR(7)       NOT NULL,
+  PAID_DATE      DATE          NOT NULL,
+  AMOUNT         DECIMAL(11,2) NOT NULL,
+  PRIMARY KEY (CUST_NO, BILL_MONTH),
+  FOREIGN KEY (CUST_NO, BILL_MONTH)
+    REFERENCES BILL (CUST_NO, BILL_MONTH)
+);

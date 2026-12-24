@@ -1,0 +1,33 @@
+# Installs the tools on a GitHub machine, builds everything and runs all tests.
+name: Build and test
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Let the cache write to /opt/gixsql
+        run: sudo mkdir -p /opt/gixsql && sudo chown "$USER" /opt/gixsql
+      - uses: actions/cache@v4
+        with:
+          path: /opt/gixsql
+          key: gixsql-69e26719-ubuntu24-v1
+      - name: Setup
+        run: bash setup.sh 2>&1 | tee ci.log
+      - name: Build
+        run: bash build.sh 2>&1 | tee ci.log
+      - name: Test
+        run: ./run.sh test 2>&1 | tee ci.log
+      - name: Show what failed
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          text = open('ci.log', errors='replace').read()[-3500:]
+          print('::error title=Last lines::' + text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
+          PY

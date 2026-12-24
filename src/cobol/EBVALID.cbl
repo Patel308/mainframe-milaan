@@ -1,0 +1,181 @@
+      *****************************************************************
+      * PROGRAM : EBVALID
+      * PURPOSE : CHECK THE SORTED METER READINGS
+      * INPUT   : DATECARD  BILLING MONTH AND BILL DATE
+      *           READIN    READINGS SORTED BY CUSTOMER NUMBER
+      *           CUSTMAST  CUSTOMER MASTER (KSDS)
+      * OUTPUT  : GOODOUT   READINGS THAT CAN BE BILLED
+      *           REJOUT    REJECTED READINGS WITH A REASON
+      * RETURNS : 0 ALL GOOD, 4 SOME REJECTED, 12 FILE OR CARD ERROR
+      * NOTE    : A READING LOWER THAN THE PREVIOUS ONE IS CHECKED IN
+      *           EBBILL, BECAUSE THE PREVIOUS READING IS IN DB2
+      *****************************************************************
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. EBVALID.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT CARD-FILE ASSIGN TO DATECARD
+               ORGANIZATION IS SEQUENTIAL
+               FILE STATUS IS WS-CARD-FS.
+           SELECT READ-FILE ASSIGN TO READIN
+               ORGANIZATION IS SEQUENTIAL
+               FILE STATUS IS WS-READ-FS.
+           SELECT CUST-FILE ASSIGN TO CUSTMAST
+               ORGANIZATION IS INDEXED
+               ACCESS MODE IS RANDOM
+               RECORD KEY IS CUST-NO
+               FILE STATUS IS WS-CUST-FS.
+           SELECT GOOD-FILE ASSIGN TO GOODOUT
+               ORGANIZATION IS SEQUENTIAL
+               FILE STATUS IS WS-GOOD-FS.
+           SELECT REJ-FILE ASSIGN TO REJOUT
+               ORGANIZATION IS SEQUENTIAL
+               FILE STATUS IS WS-REJ-FS.
+       DATA DIVISION.
+       FILE SECTION.
+       FD  CARD-FILE
+           RECORDING MODE IS F.
+       COPY EBCARDR.
+       FD  READ-FILE
+           RECORDING MODE IS F.
+       COPY EBREADR.
+       FD  CUST-FILE.
+       COPY EBCUSTR.
+       FD  GOOD-FILE
+           RECORDING MODE IS F.
+       COPY EBGOODR.
+       FD  REJ-FILE
+           RECORDING MODE IS F.
+       COPY EBREJR.
+       WORKING-STORAGE SECTION.
+       01  WS-CARD-FS                 PIC X(02).
+       01  WS-READ-FS                 PIC X(02).
+       01  WS-CUST-FS                 PIC X(02).
+       01  WS-GOOD-FS                 PIC X(02).
+       01  WS-REJ-FS                  PIC X(02).
+       01  WS-EOF-SW                  PIC X(01) VALUE 'N'.
+           88  END-OF-FILE            VALUE 'Y'.
+       01  WS-RC                      PIC S9(04) COMP VALUE 0.
+       01  WS-REASON                  PIC X(30).
+       01  WS-LAST-GOOD-CUST          PIC X(06) VALUE SPACES.
+       01  WS-READ-COUNT              PIC 9(05) VALUE 0.
+       01  WS-GOOD-COUNT              PIC 9(05) VALUE 0.
+       01  WS-REJ-COUNT               PIC 9(05) VALUE 0.
+       PROCEDURE DIVISION.
+       0000-MAIN.
+           PERFORM 1000-INIT
+           PERFORM 2000-PROCESS UNTIL END-OF-FILE
+           PERFORM 9000-TERMINATE
+           GOBACK.
+       1000-INIT.
+           OPEN INPUT CARD-FILE
+           IF WS-CARD-FS = '00'
+               READ CARD-FILE
+                   AT END MOVE SPACES TO CARD-REC
+               END-READ
+           END-IF
+           IF WS-CARD-FS NOT = '00'
+               OR CARD-MONTH(1:4) IS NOT NUMERIC
+               OR CARD-MONTH(6:2) IS NOT NUMERIC
+               OR CARD-BILL-YYYY IS NOT NUMERIC
+               OR CARD-BILL-MM IS NOT NUMERIC
+               OR CARD-BILL-DD IS NOT NUMERIC
+               DISPLAY 'EB201E DATE CARD MISSING OR WRONG'
+               PERFORM 9900-ABORT
+           END-IF
+           OPEN INPUT READ-FILE
+           IF WS-READ-FS NOT = '00'
+               DISPLAY 'EB202E CANNOT OPEN READIN ' WS-READ-FS
+               PERFORM 9900-ABORT
+           END-IF
+           OPEN INPUT CUST-FILE
+           IF WS-CUST-FS NOT = '00'
+               DISPLAY 'EB203E CANNOT OPEN CUSTMAST ' WS-CUST-FS
+               PERFORM 9900-ABORT
+           END-IF
+           OPEN OUTPUT GOOD-FILE
+           IF WS-GOOD-FS NOT = '00'
+               DISPLAY 'EB204E CANNOT OPEN GOODOUT ' WS-GOOD-FS
+               PERFORM 9900-ABORT
+           END-IF
+           OPEN OUTPUT REJ-FILE
+           IF WS-REJ-FS NOT = '00'
+               DISPLAY 'EB205E CANNOT OPEN REJOUT ' WS-REJ-FS
+               PERFORM 9900-ABORT
+           END-IF
+           PERFORM 1100-READ.
+       1100-READ.
+           READ READ-FILE
+               AT END SET END-OF-FILE TO TRUE
+               NOT AT END ADD 1 TO WS-READ-COUNT
+           END-READ.
+       2000-PROCESS.
+           MOVE SPACES TO WS-REASON
+           PERFORM 2100-CHECK
+           IF WS-REASON = SPACES
+               PERFORM 2200-WRITE-GOOD
+           ELSE
+               PERFORM 2300-WRITE-REJECT
+           END-IF
+           PERFORM 1100-READ.
+      *    THE FIRST PROBLEM FOUND IS THE ONE REPORTED
+       2100-CHECK.
+           MOVE READ-CUST-NO TO CUST-NO
+           READ CUST-FILE
+           EVALUATE TRUE
+               WHEN WS-CUST-FS = '23'
+                   MOVE 'CUSTOMER NOT FOUND' TO WS-REASON
+               WHEN WS-CUST-FS NOT = '00'
+                   DISPLAY 'EB206E CUSTMAST READ ERROR ' WS-CUST-FS
+                   PERFORM 9900-ABORT
+               WHEN CUST-STATUS NOT = 'A'
+                   MOVE 'CUSTOMER INACTIVE' TO WS-REASON
+               WHEN READ-VALUE IS NOT NUMERIC
+                   MOVE 'READING NOT NUMERIC' TO WS-REASON
+               WHEN READ-MONTH NOT = CARD-MONTH
+                   MOVE 'WRONG MONTH' TO WS-REASON
+               WHEN READ-CUST-NO = WS-LAST-GOOD-CUST
+                   MOVE 'SECOND READING FOR CUSTOMER' TO WS-REASON
+               WHEN OTHER
+                   CONTINUE
+           END-EVALUATE.
+       2200-WRITE-GOOD.
+           MOVE SPACES TO GOOD-REC
+           MOVE READ-CUST-NO TO GOOD-CUST-NO
+           MOVE READ-MONTH TO GOOD-MONTH
+           MOVE READ-VALUE TO GOOD-READING
+           MOVE CUST-TYPE TO GOOD-TYPE
+           MOVE CUST-START-READING TO GOOD-START-READING
+           WRITE GOOD-REC
+           IF WS-GOOD-FS NOT = '00'
+               DISPLAY 'EB207E GOODOUT WRITE ERROR ' WS-GOOD-FS
+               PERFORM 9900-ABORT
+           END-IF
+           ADD 1 TO WS-GOOD-COUNT
+           MOVE READ-CUST-NO TO WS-LAST-GOOD-CUST.
+       2300-WRITE-REJECT.
+           MOVE SPACES TO REJ-REC
+           MOVE READ-CUST-NO TO REJ-CUST-NO
+           MOVE READ-MONTH TO REJ-MONTH
+           MOVE READ-VALUE TO REJ-VALUE
+           MOVE WS-REASON TO REJ-REASON
+           WRITE REJ-REC
+           IF WS-REJ-FS NOT = '00'
+               DISPLAY 'EB208E REJOUT WRITE ERROR ' WS-REJ-FS
+               PERFORM 9900-ABORT
+           END-IF
+           ADD 1 TO WS-REJ-COUNT.
+       9000-TERMINATE.
+           CLOSE CARD-FILE READ-FILE CUST-FILE GOOD-FILE REJ-FILE
+           DISPLAY 'EB200I READINGS READ     ' WS-READ-COUNT
+           DISPLAY 'EB200I READINGS GOOD     ' WS-GOOD-COUNT
+           DISPLAY 'EB200I READINGS REJECTED ' WS-REJ-COUNT
+           IF WS-REJ-COUNT > 0
+               MOVE 4 TO WS-RC
+           END-IF
+           MOVE WS-RC TO RETURN-CODE.
+       9900-ABORT.
+           DISPLAY 'EB299E EBVALID STOPPED'
+           MOVE 12 TO RETURN-CODE
+           GOBACK.

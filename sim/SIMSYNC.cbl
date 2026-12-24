@@ -1,0 +1,9 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. SIMSYNC.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+           EXEC SQL INCLUDE SQLCA END-EXEC.
+       01  WS-END                     PIC X.
+       PROCEDURE DIVISION.
+           EXEC SQL COMMIT END-EXEC
+           GOBACK.

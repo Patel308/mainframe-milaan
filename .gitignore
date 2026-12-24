@@ -1,0 +1,11 @@
+# Created by the build and by running jobs
+gen/
+load/
+run/
+spool/
+# BMS copybooks are generated from src/bms
+cpy/EBS0*.cpy
+# Database password
+.env
+__pycache__/
+.pytest_cache/
