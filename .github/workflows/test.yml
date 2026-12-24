@@ -32,6 +32,8 @@ jobs:
         run: bash build.sh 2>&1 | tee ci.log
       - name: Test
         run: ./run.sh test 2>&1 | tee ci.log
+      - name: Show the test count
+        run: echo "::notice title=Tests::$(tail -1 ci.log)"
       - name: Show what failed
         if: failure()
         run: |

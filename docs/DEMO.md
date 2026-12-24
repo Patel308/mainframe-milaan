@@ -15,6 +15,7 @@ Before you start, run `./run.sh init` once and make the terminal at least 80 col
 | | Pay `100003` and `100004` the same way, leave `100002` unpaid, then `3` twice | "Customer 100002 does not pay." |
 | 4:00 | `./run.sh month 2027-02 2027-02-28`, then `./run.sh report` | "6 bills, Rs 8,302. Customer 100002 has a Rs 50 late fee, and the flag H because usage more than doubled. The total unpaid is Rs 8,652." |
 
+The terminal asks for each field first. Press Enter to leave a field empty.
 At the `Key` prompt, press Enter alone for Enter, or type `3` for PF3, `5` for PF5, `12` for PF12.
 
 If something goes wrong, run `./run.sh init` and start again. It takes a few seconds.

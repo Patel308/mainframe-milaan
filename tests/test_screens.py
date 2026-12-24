@@ -1,4 +1,6 @@
 """Screens, driven like a user would: type fields, press a key, read the screen."""
+import subprocess
+
 import pytest
 from helpers import message, run, sql
 from term import T
@@ -100,3 +102,20 @@ def test_bill_paid_by_someone_else_meanwhile():
     sql("UPDATE BILL SET BILL_STATUS='P' WHERE CUST_NO='100001' AND BILL_MONTH='2027-01'")
     t.go(PF5); assert message(t) == 'EB019E BILL WAS ALREADY PAID'
     assert sql('SELECT * FROM PAYMENT') == []
+
+
+def test_typed_session_like_the_demo():
+    """The real terminal, fed with the same keys a user types in docs/DEMO.md."""
+    keys = ['1', '',                              # menu: customers
+            '100001', '', '', '', '',             # view: number, three empty fields, Enter
+            '', '', '', '', '3',                  # PF3 back to the menu
+            '2', '',                              # menu: payment
+            '100001', '',                         # show the bill
+            '', '5',                              # PF5 pays it
+            '', '3', '', '3']                     # menu, then the end
+    r = subprocess.run(['./run.sh', 'online', '2027-02-05'], input='\n'.join(keys) + '\n',
+                       capture_output=True, text=True, timeout=50)
+    assert r.returncode == 0, r.stdout + r.stderr
+    for text in ('CUSTOMER FOUND', 'ASHA VERMA', '1,100.00', 'PAYMENT RECORDED', 'SESSION ENDED'):
+        assert text in r.stdout, text
+    assert sql('SELECT * FROM PAYMENT') == [('100001', '2027-01', '2027-02-05', '1100.00')]
